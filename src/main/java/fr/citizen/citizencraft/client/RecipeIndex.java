@@ -7,6 +7,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
@@ -42,13 +43,21 @@ public final class RecipeIndex {
     public static final String NS_AFFICHE = "citizenaffiches";
     public static final String NS_ECLIPSE = "citizeneclipse";
     public static final String NS_MENUISERIE = "citizenmenuiserie";
+    public static final String NS_MEDICAL = "citizenmedical";
+    public static final String NS_METIERS = "citizenmetiers";
+    public static final String NS_GUILDS = "citizenguilds";
+    public static final String NS_NOURRITURE = "citizennourriture";
+    public static final String NS_TAILLEUR = "citizentailleur";
+    /** Contenu des versions recentes de Minecraft : range avec "Minecraft". */
+    private static final Set<String> VANILLA_LIKE = Set.of("minecraft", "citizenbackport");
 
     /** Mods dont tous les objets vont dans "Pêche". */
     private static final Set<String> FISHING_MODS = Set.of("tide", "fishingreal", "fish_of_thieves");
     /** Mods dont tous les objets vont dans "Boucherie". */
     private static final Set<String> BUTCHER_MODS = Set.of(NS_CHASSE, "butchery");
     /** Mods dont tous les objets vont dans "Forge & Armures". */
-    private static final Set<String> FORGE_MODS = Set.of(NS_FONDERIE, "magistuarmory", "immersive_armors", "alloy_forgery");
+    private static final Set<String> FORGE_MODS = Set.of(NS_FONDERIE, "citizenforgerons", NS_GUILDS, "magistuarmory",
+            "immersive_armors", "alloy_forgery");
     /** Mods dont tous les objets vont dans "Nourriture & Bière". */
     private static final Set<String> FOOD_MODS = Set.of("drinkbeer");
 
@@ -74,8 +83,10 @@ public final class RecipeIndex {
         public final String name;
         public final String searchKey;
         public CraftCategory category = CraftCategory.AUTRES;
-        public boolean forgeRequired;
-        public boolean tavernRequired;
+        /** Regle du royaume en plus de Citizen Metiers : artefacts, filets de peche, lettres, boites aux lettres, affiches. */
+        public boolean extraForge;
+        /** Metiers qui ont le droit de fabriquer l'objet (noms affiches) ; vide = libre. */
+        public List<String> reserved = List.of();
         public final List<RecipeHolder<?>> recipes = new ArrayList<>();
         /** Fiche d'information (objet sans craft) : texte + objets acceptes. */
         public String info;
@@ -108,7 +119,7 @@ public final class RecipeIndex {
         this.byItem = byItem;
     }
 
-    public static RecipeIndex build(Minecraft mc) {
+    public static RecipeIndex build(Minecraft mc, MetiersRules metiers) {
         ClientLevel level = mc.level;
         Map<Item, Entry> map = new LinkedHashMap<>();
         // Objets "maison" faits a partir d'un objet vanilla avec composants (ex. Citizen Realisme : la scie = cisailles renommees)
@@ -140,7 +151,14 @@ public final class RecipeIndex {
 
         List<Entry> list = new ArrayList<>(map.values());
         list.addAll(custom.values());
-        list.addAll(infoEntries());
+        list.addAll(infoEntries(metiers));
+        String forgeron = metiers.name("forgeron");
+        for (Entry e : list) {
+            if (e.isInfo()) continue;
+            List<String> r = new ArrayList<>(metiers.names(metiers.allowedFor(e.icon)));
+            if (e.extraForge && !r.contains(forgeron)) r.add(0, forgeron);
+            e.reserved = List.copyOf(r);
+        }
         Collator collator = Collator.getInstance(Locale.FRENCH);
         collator.setStrength(Collator.PRIMARY);
         list.sort((a, b) -> collator.compare(a.name, b.name));
@@ -149,8 +167,15 @@ public final class RecipeIndex {
     }
 
     /** Objets sans craft mais utiles a connaitre (appats). */
-    private static List<Entry> infoEntries() {
+    private static List<Entry> infoEntries(MetiersRules metiers) {
         List<Entry> out = new ArrayList<>();
+        addRules(out, metiers);
+        if (ModList.get().isLoaded(NS_TAILLEUR)) {
+            out.add(info("minecraft:leather_chestplate", "Vêtements du tailleur", NS_TAILLEUR, CraftCategory.ARTISANAT,
+                    "Pas de craft : les vêtements s'enfilent dans une boutique de tailleur. Entrez dans la zone, puis touche K "
+                            + "(garde-robe) : 8 emplacements, 55 modèles, 14 couleurs et 6 motifs. La tenue reste après la mort.",
+                    "minecraft:white_wool", "minecraft:leather", "minecraft:string"));
+        }
         if (ModList.get().isLoaded(NS_MENUISERIE)) addMenuiserie(out);
         if (RealismeRules.active()) {
             out.add(info("minecraft:enchanting_table", "Rituel d'enchantement", RealismeRules.MOD_ID, CraftCategory.ARTISANAT,
@@ -226,6 +251,32 @@ public final class RecipeIndex {
                         + "Ni la redstone, ni les villageois, ni les zombies ne peuvent l'ouvrir."));
     }
 
+    /** Onglet "Regles" : une fiche par metier (d'apres Citizen Metiers) + les regles du royaume. */
+    private static void addRules(List<Entry> out, MetiersRules metiers) {
+        Map<String, String> icons = Map.of(
+                "forgeron", "minecraft:anvil", "menuisier", "minecraft:crafting_table", "restaurant", "minecraft:bread",
+                "taverne", "minecraft:honey_bottle", "potionniste", "minecraft:brewing_stand", "poissonnier", "minecraft:cod");
+        String source = metiers.fromServer ? "règles actuelles du serveur" : "règles par défaut de Citizen Métiers";
+        for (Map.Entry<String, List<String>> m : metiers.rulesByMetier().entrySet()) {
+            if (m.getValue().isEmpty()) continue;
+            Entry e = info(icons.getOrDefault(m.getKey(), "minecraft:writable_book"), "Métier : " + metiers.name(m.getKey()),
+                    NS_METIERS, CraftCategory.REGLES,
+                    "Réservé aux membres (patron, gérant, employés) d'une entreprise active de ce métier : "
+                            + String.join(" ; ", m.getValue()) + ". (" + source + ")");
+            out.add(e);
+        }
+        out.add(info("minecraft:writable_book", "Règles du royaume", NS_METIERS, CraftCategory.REGLES,
+                "Artefacts, filets de pêche, lettres, boîtes aux lettres et affiches : à confectionner à la forge. "
+                        + "Tout le monde peut pêcher, chasser et tuer les animaux : ce sont la fabrication et la cuisson "
+                        + "qui sont réservées. Banque : aucune restriction."));
+        if (ModList.get().isLoaded(NS_FONDERIE) || ModList.get().isLoaded("citizenforgerons")) {
+            out.add(info("minecraft:raw_iron", "Fonte des minerais", NS_FONDERIE, CraftCategory.REGLES,
+                    "Les fours, hauts fourneaux et fumoirs vanilla ne fondent plus les minerais : il faut un four de "
+                            + "forgeron (simple, apprenti ou maître), réservé au personnel de la forge.",
+                    "minecraft:raw_iron", "minecraft:raw_gold", "minecraft:raw_copper"));
+        }
+    }
+
     private static ItemStack stack(String id) {
         return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)));
     }
@@ -245,8 +296,15 @@ public final class RecipeIndex {
         boolean isDrink = containsAny(words, path, DRINK_WORDS);
         boolean isArmor = e.item instanceof ArmorItem;
 
+        boolean isPotion = e.item instanceof PotionItem || path.contains("potion") || path.contains("totem")
+                || ns.equals(NS_METIERS); // parchemin de teleportation (papier marque)
+
         if (ns.equals(RealismeRules.MOD_ID)) {
             e.category = CraftCategory.ARTISANAT; // outils d'artisan et sacs
+        } else if (ns.equals(NS_MEDICAL)) {
+            e.category = CraftCategory.MEDECINE;
+        } else if (isPotion) {
+            e.category = CraftCategory.POTIONS;
         } else if (ns.equals(NS_ARTEFACTS)) {
             e.category = CraftCategory.ARTEFACTS;
         } else if (ns.equals(NS_CHASSE) && containsAny(words, path, HUNTING_WORDS)) {
@@ -269,24 +327,18 @@ public final class RecipeIndex {
             e.category = CraftCategory.FORGE;
         } else if (FOOD_MODS.contains(ns) || isFood || isDrink) {
             e.category = CraftCategory.NOURRITURE;
-        } else if (ns.equals("minecraft")) {
+        } else if (VANILLA_LIKE.contains(ns)) {
             e.category = CraftCategory.MINECRAFT;
         } else {
             e.category = CraftCategory.AUTRES;
         }
 
-        // ---- Regles RP du serveur ----
+        // ---- Regles du royaume non gerees par Citizen Metiers (forge) ----
         boolean fishingNet = (e.category == CraftCategory.PECHE) && containsAny(words, path, FISHING_NET_WORDS)
                 && !path.contains("fillet");
-        // Hibou postal : boite aux lettres, lettres et cartons d'envoi -> forge
-        boolean mailbox = ns.equals(NS_HIBOU);
-        e.forgeRequired = e.category == CraftCategory.ARTEFACTS || e.category == CraftCategory.AFFICHES
-                || isArmor || fishingNet || mailbox;
-        e.tavernRequired = !e.forgeRequired && e.category == CraftCategory.NOURRITURE;
-        if (e.category == CraftCategory.ARTISANAT) { // sacoche = armure de cheval renommee : pas une armure RP
-            e.forgeRequired = false;
-            e.tavernRequired = false;
-        }
+        // Hibou postal : lettres et boite aux lettres (beuglantes et cartons : voir Citizen Metiers)
+        boolean hibou = ns.equals(NS_HIBOU) && !path.contains("beuglante") && !path.contains("parcel");
+        e.extraForge = e.category == CraftCategory.ARTEFACTS || e.category == CraftCategory.AFFICHES || fishingNet || hibou;
     }
 
     /** Un mot entier de l'identifiant, ou une expression composee (avec _) contenue dans le chemin. */

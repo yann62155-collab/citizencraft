@@ -26,7 +26,7 @@ public final class CraftCommand {
     private static int open(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (player.connection.hasChannel(OpenCraftPayload.TYPE)) {
-            PacketDistributor.sendToPlayer(player, OpenCraftPayload.INSTANCE);
+            PacketDistributor.sendToPlayer(player, new OpenCraftPayload(ServerConfigs.read()));
         } else {
             JoinNotifier.sendConsoleBook(player); // joueur sans le mod (Xbox / console)
         }

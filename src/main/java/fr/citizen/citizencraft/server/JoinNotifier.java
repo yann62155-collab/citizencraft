@@ -66,15 +66,19 @@ public final class JoinNotifier {
         rules(player);
     }
 
+    /** Regles de fabrication (d'apres Citizen Metiers, reglages par defaut) + regles du royaume. */
+    private static final String[] RULES = {
+            "Armures : forgeron. Arcs, flèches, sacs, portes à clé et clés : menuisier. Beuglantes et cartons : forgeron ou menuisier.",
+            "Nourriture et boissons : restaurant ou taverne (plats de la taverne : taverne seulement).",
+            "Tout le monde peut pêcher et chasser ; le poisson est préparé et cuit par le poissonnier, le restaurant ou la taverne.",
+            "Potions, totems et parchemins de téléportation : potionniste.",
+            "Artefacts, filets de pêche, lettres, boîtes aux lettres et affiches : à la forge."
+    };
+
     private static void rules(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("  Artefacts, armures, filets de pêche, boîtes aux lettres, lettres, beuglantes, cartons d'envoi et affiches : à la forge.")
-                .withStyle(s -> s.withColor(DARK_RED).withItalic(true)));
-        player.sendSystemMessage(Component.literal("  Nourriture et bière : à la taverne ou au restaurant.")
-                .withStyle(s -> s.withColor(DARK_RED).withItalic(true)));
-        player.sendSystemMessage(Component.literal("  Portes à clé et clés : fabriquées uniquement par le menuisier.")
-                .withStyle(s -> s.withColor(DARK_RED).withItalic(true)));
-        player.sendSystemMessage(Component.literal("  La pêche est réservée aux pêcheurs. Seuls le pêcheur, la taverne et le restaurant peuvent cuisiner le poisson.")
-                .withStyle(s -> s.withColor(DARK_RED).withItalic(true)));
+        for (String r : RULES) {
+            player.sendSystemMessage(Component.literal("  " + r).withStyle(s -> s.withColor(DARK_RED).withItalic(true)));
+        }
     }
 
     private static void send(ServerPlayer player) {

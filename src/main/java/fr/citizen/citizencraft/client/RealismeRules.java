@@ -17,7 +17,13 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.Tags;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
@@ -34,18 +40,63 @@ public final class RealismeRules {
     public static final String SCIE = "scie";
     public static final String AIGUILLE = "aiguille";
 
-    // ---- realisme.json > craft (valeurs par defaut) ----
-    private static final int CASES_INSTANTANEES = 2;
-    private static final int TICKS_PAR_CASE = 8;
-    private static final int TICKS_AVEC_OUTIL = 20;
-    private static final int PENALITE_PAR_CASE = 2;
-    private static final int PENALITE_PAR_INGREDIENT = 3;
-    public static final int BONUS_OUTIL = 5;
-    private static final int REUSSITE_MIN = 70;
-    private static final int REUSSITE_MAX = 99;
-    public static final int PERTE_POURCENT = 50;
-    private static final Set<String> OUTIL_SHIELD = Set.of("minecraft:shield");     // outilParObjet -> marteau
-    private static final Set<String> SANS_OUTIL = Set.of("minecraft:crafting_table"); // sansOutil
+    // ---- realisme.json > craft : valeurs par defaut, remplacees par le fichier du serveur a l'ouverture de /craft ----
+    private static boolean ACTIF = true;
+    private static boolean CONFIG_SERVEUR = false;
+    private static int CASES_INSTANTANEES = 2;
+    private static int TICKS_PAR_CASE = 8;
+    private static int TICKS_AVEC_OUTIL = 20;
+    private static int PENALITE_PAR_CASE = 2;
+    private static int PENALITE_PAR_INGREDIENT = 3;
+    public static int BONUS_OUTIL = 5;
+    private static int REUSSITE_MIN = 70;
+    private static int REUSSITE_MAX = 99;
+    public static int PERTE_POURCENT = 50;
+    private static Map<String, String> OUTIL_PAR_OBJET = new HashMap<>(Map.of("minecraft:shield", MARTEAU));
+    private static Set<String> SANS_OUTIL = new HashSet<>(Set.of("minecraft:crafting_table"));
+
+    /** Charge la section "craft" du realisme.json envoye par le serveur (null = valeurs par defaut). */
+    public static void load(String json) {
+        if (json == null || json.isBlank()) return;
+        try {
+            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+            if (!root.has("craft") || !root.get("craft").isJsonObject()) return;
+            JsonObject c = root.getAsJsonObject("craft");
+            ACTIF = bool(c, "actif", ACTIF);
+            CASES_INSTANTANEES = num(c, "casesInstantanees", CASES_INSTANTANEES);
+            TICKS_PAR_CASE = num(c, "ticksParCase", TICKS_PAR_CASE);
+            TICKS_AVEC_OUTIL = num(c, "ticksAvecOutil", TICKS_AVEC_OUTIL);
+            PENALITE_PAR_CASE = num(c, "penaliteParCase", PENALITE_PAR_CASE);
+            PENALITE_PAR_INGREDIENT = num(c, "penaliteParIngredient", PENALITE_PAR_INGREDIENT);
+            BONUS_OUTIL = num(c, "bonusOutilEnBonEtat", BONUS_OUTIL);
+            REUSSITE_MIN = num(c, "reussiteMin", REUSSITE_MIN);
+            REUSSITE_MAX = num(c, "reussiteMax", REUSSITE_MAX);
+            PERTE_POURCENT = num(c, "pertePourcent", PERTE_POURCENT);
+            if (c.has("outilParObjet") && c.get("outilParObjet").isJsonObject()) {
+                Map<String, String> m = new HashMap<>();
+                for (Map.Entry<String, JsonElement> e : c.getAsJsonObject("outilParObjet").entrySet()) {
+                    m.put(e.getKey(), e.getValue().getAsString());
+                }
+                OUTIL_PAR_OBJET = m;
+            }
+            if (c.has("sansOutil") && c.get("sansOutil").isJsonArray()) {
+                Set<String> set = new HashSet<>();
+                for (JsonElement e : c.getAsJsonArray("sansOutil")) set.add(e.getAsString());
+                SANS_OUTIL = set;
+            }
+            CONFIG_SERVEUR = true;
+        } catch (Exception ignored) {
+            // fichier illisible : on garde les valeurs par defaut
+        }
+    }
+
+    private static int num(JsonObject o, String k, int def) {
+        return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsInt() : def;
+    }
+
+    private static boolean bool(JsonObject o, String k, boolean def) {
+        return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsBoolean() : def;
+    }
 
     private static final List<TagKey<Item>> SCIE_TAGS = List.of(
             ItemTags.WOODEN_DOORS, ItemTags.WOODEN_TRAPDOORS, ItemTags.WOODEN_FENCES, ItemTags.FENCE_GATES,
@@ -62,7 +113,7 @@ public final class RealismeRules {
     private RealismeRules() {}
 
     public static boolean active() {
-        return ModList.get().isLoaded(MOD_ID);
+        return ACTIF && (CONFIG_SERVEUR || ModList.get().isLoaded(MOD_ID));
     }
 
     public static String toolName(String id) {
@@ -113,7 +164,8 @@ public final class RealismeRules {
         if (own != null) return SCIE.equals(own) ? MARTEAU : null;
         if (tag(result, BAG_KEY) != null) return AIGUILLE;
         if (SANS_OUTIL.contains(id)) return null;
-        if (OUTIL_SHIELD.contains(id)) return MARTEAU;
+        String forced = OUTIL_PAR_OBJET.get(id);
+        if (forced != null) return forced.isBlank() || forced.equals("aucun") ? null : forced;
 
         Item item = result.getItem();
         if (item instanceof ArmorItem armor) {

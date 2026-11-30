@@ -9,9 +9,9 @@ public final class ClientHooks {
 
     private ClientHooks() {}
 
-    public static void openCraftScreen() {
+    public static void openCraftScreen(java.util.Map<String, String> configs) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        mc.setScreen(new CraftScreen());
+        mc.setScreen(new CraftScreen(configs));
     }
 }

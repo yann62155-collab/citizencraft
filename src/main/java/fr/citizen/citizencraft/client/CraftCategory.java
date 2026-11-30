@@ -5,6 +5,7 @@ package fr.citizen.citizencraft.client;
  */
 public enum CraftCategory {
     ALL("Tout"),
+    REGLES("Règles & Métiers"),
     PECHE("Pêche"),
     ARTEFACTS("Artefacts"),
     BOUCHERIE("Chasse & Boucherie"),
@@ -12,6 +13,8 @@ public enum CraftCategory {
     FORGE("Forge & Armures"),
     ARTISANAT("Artisanat"),
     NOURRITURE("Nourriture & Bière"),
+    POTIONS("Potions & Magie"),
+    MEDECINE("Médecine"),
     COURRIER("Courrier"),
     AFFICHES("Affiches"),
     MENUISERIE("Menuiserie"),
