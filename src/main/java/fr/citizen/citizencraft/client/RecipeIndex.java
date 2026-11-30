@@ -8,6 +8,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.PotionItem;
+import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
@@ -299,8 +301,12 @@ public final class RecipeIndex {
         boolean isPotion = e.item instanceof PotionItem || path.contains("potion") || path.contains("totem")
                 || ns.equals(NS_METIERS); // parchemin de teleportation (papier marque)
 
+        boolean isArchery = e.item instanceof ProjectileWeaponItem || e.item instanceof ArrowItem; // arcs, arbaletes, fleches
+
         if (ns.equals(RealismeRules.MOD_ID)) {
             e.category = CraftCategory.ARTISANAT; // outils d'artisan et sacs
+        } else if (isArchery) {
+            e.category = CraftCategory.ARCS; // vanilla + mods, dont les 6 arcs de Citizen Menuiserie
         } else if (ns.equals(NS_MEDICAL)) {
             e.category = CraftCategory.MEDECINE;
         } else if (isPotion) {

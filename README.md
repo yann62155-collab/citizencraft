@@ -10,7 +10,7 @@ Si Gradle ne trouve pas le plugin `net.neoforged.moddev` 2.0.78, reprends la ver
 ## Utilisation
 - `/craft` (ou `/recettes`) ouvre le *Livre des Recettes du Royaume* (accessible à tous les joueurs).
 - Barre de recherche : nom, identifiant ou mod. `@nomdumod` filtre par mod (ex. `@hibou`). Clic droit dessus pour la vider.
-- Catégories : Tout, Règles & Métiers, Pêche, Artefacts, Chasse & Boucherie, Animaux, Forge & Armures, Artisanat, Nourriture & Bière, Potions & Magie, Médecine, Courrier, Affiches, Menuiserie, Économie, Minecraft, Autres mods (molette sur la colonne pour défiler).
+- Catégories : Tout, Règles & Métiers, Pêche, Artefacts, Chasse & Boucherie, Animaux, Forge & Armures, Arcs & Flèches, Artisanat, Nourriture & Bière, Potions & Magie, Médecine, Courrier, Affiches, Menuiserie, Économie, Minecraft, Autres mods (molette sur la colonne pour défiler).
 - Clic sur un ingrédient : affiche sa propre recette (bouton « ← Retour »). Molette sur le détail : recette suivante.
 - Repère rouge sur une case : à faire à la forge. Repère orange : à faire à la taverne ou au restaurant.
 - Le bandeau du bas rappelle les règles RP (forge, taverne/restaurant, pêche réservée aux pêcheurs).

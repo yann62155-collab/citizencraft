@@ -11,6 +11,7 @@ public enum CraftCategory {
     BOUCHERIE("Chasse & Boucherie"),
     ANIMAUX("Animaux"),
     FORGE("Forge & Armures"),
+    ARCS("Arcs & Flèches"),
     ARTISANAT("Artisanat"),
     NOURRITURE("Nourriture & Bière"),
     POTIONS("Potions & Magie"),
