@@ -54,7 +54,7 @@ public final class SelfTest {
             ok &= check("armure -> forgeron", r.allowedFor(new ItemStack(Items.IRON_CHESTPLATE)).equals(Set.of("forgeron")));
             ok &= check("arc -> menuisier", r.allowedFor(new ItemStack(Items.BOW)).equals(Set.of("menuisier")));
             ok &= check("pain -> restaurant/taverne", r.allowedFor(new ItemStack(Items.BREAD)).equals(Set.of("restaurant", "taverne")));
-            ok &= check("boeuf cru -> libre", r.allowedFor(new ItemStack(Items.BEEF)).isEmpty());
+            ok &= check("baton -> libre", r.allowedFor(new ItemStack(Items.STICK)).isEmpty());
             ok &= check("morue cuite -> poissonnier", r.allowedFor(new ItemStack(Items.COOKED_COD)).contains("poissonnier"));
             ok &= check("bloc fumoir reserve", r.blockRule("minecraft:smoker") != null);
             ok &= check("table de craft -> libre", r.allowedFor(new ItemStack(Items.CRAFTING_TABLE)).isEmpty());
