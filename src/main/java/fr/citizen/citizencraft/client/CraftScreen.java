@@ -46,14 +46,8 @@ public class CraftScreen extends Screen {
     private static final int C_SLOT = 0xFF2A211A;
     private static final int C_SLOT_BORDER = 0xFF5A4630;
 
-    private static final String NOTE_FORGE =
-            "Artefacts, armures, filets de pêche, boîtes aux lettres, lettres, beuglantes, cartons d'envoi et affiches doivent être confectionnés à la forge.";
-    private static final String NOTE_TAVERN =
-            "Nourriture et bière doivent être préparées à la taverne ou au restaurant.";
-    private static final String NOTE_MENUISIER =
-            "Les portes à clé et les clés ne peuvent être fabriquées que par le menuisier.";
-    private static final String NOTE_PECHE =
-            "La pêche est réservée aux pêcheurs. Seuls le pêcheur, la taverne et le restaurant peuvent cuisiner le poisson.";
+    private static final String NOTICE =
+            "⚒ Certaines fabrications sont réservées aux métiers (repère rouge sur l'objet) : voir l'onglet « Règles & Métiers ».";
 
     private static final int SLOT = 18;
     private static final int CAT_H = 12;
@@ -89,9 +83,19 @@ public class CraftScreen extends Screen {
     }
     private final List<Hot> hots = new ArrayList<>();
 
-    public CraftScreen() {
+    private final MetiersRules metiers;
+    private final boolean fonderie;
+    private int catScroll;
+
+    public CraftScreen(java.util.Map<String, String> configs) {
         super(Component.literal("Livre des Recettes du Royaume"));
-        this.index = RecipeIndex.build(Minecraft.getInstance());
+        java.util.Map<String, String> c = configs == null ? java.util.Map.of() : configs;
+        RealismeRules.load(c.get(fr.citizen.citizencraft.network.OpenCraftPayload.REALISME));
+        this.metiers = MetiersRules.load(c.get(fr.citizen.citizencraft.network.OpenCraftPayload.METIERS),
+                c.get(fr.citizen.citizencraft.network.OpenCraftPayload.NOURRITURE));
+        this.fonderie = net.neoforged.fml.ModList.get().isLoaded(RecipeIndex.NS_FONDERIE)
+                || net.neoforged.fml.ModList.get().isLoaded("citizenforgerons");
+        this.index = RecipeIndex.build(Minecraft.getInstance(), metiers);
     }
 
     @Override
@@ -112,10 +116,7 @@ public class CraftScreen extends Screen {
 
         int inner = pw - 16;
         noticeLines = new ArrayList<>();
-        noticeLines.addAll(font.split(Component.literal("⚒ " + NOTE_FORGE), inner));
-        noticeLines.addAll(font.split(Component.literal("» " + NOTE_TAVERN), inner));
-        noticeLines.addAll(font.split(Component.literal("» " + NOTE_PECHE), inner));
-        noticeLines.addAll(font.split(Component.literal("» " + NOTE_MENUISIER), inner));
+        noticeLines.addAll(font.split(Component.literal(NOTICE), inner));
         noticeH = noticeLines.size() * 10 + 6;
         noticeY = py + ph - 6 - noticeH;
 
@@ -262,9 +263,23 @@ public class CraftScreen extends Screen {
         }
     }
 
+    private int catVisible() {
+        return Math.max(1, (noticeY - 4 - catY) / CAT_H);
+    }
+
+    private int maxCatScroll() {
+        return Math.max(0, CraftCategory.values().length - catVisible());
+    }
+
     private void renderCategories(GuiGraphics g, int mx, int my) {
         int y = catY;
-        for (CraftCategory c : CraftCategory.values()) {
+        CraftCategory[] all = CraftCategory.values();
+        catScroll = Mth.clamp(catScroll, 0, maxCatScroll());
+        int end = Math.min(all.length, catScroll + catVisible());
+        if (catScroll > 0) g.drawString(font, "▲", catX + catW / 2 - 3, catY - 10, C_GOLD_DARK, false);
+        if (end < all.length) g.drawString(font, "▼", catX + catW / 2 - 3, catY + catVisible() * CAT_H - 1, C_GOLD_DARK, false);
+        for (int ci = catScroll; ci < end; ci++) {
+            CraftCategory c = all[ci];
             int n = counts.getOrDefault(c, 0);
             boolean active = c == category;
             boolean hover = mx >= catX && mx < catX + catW && my >= y && my < y + CAT_H;
@@ -307,8 +322,7 @@ public class CraftScreen extends Screen {
                 g.fill(x, y, x + SLOT, y + SLOT, 0x60FFFFFF);
             }
             g.renderItem(e.icon, x + 1, y + 1);
-            if (e.forgeRequired) g.fill(x + 14, y + 1, x + 17, y + 4, C_RED_LIGHT);   // petit repere : forge
-            if (e.tavernRequired) g.fill(x + 14, y + 1, x + 17, y + 4, 0xFFD08A30); // petit repere : taverne
+            if (!e.reserved.isEmpty()) g.fill(x + 14, y + 1, x + 17, y + 4, C_RED_LIGHT); // repere : fabrication reservee
             hots.add(new Hot(x, y, SLOT, SLOT, e.icon, e, () -> select(e, false)));
         }
 
@@ -324,6 +338,8 @@ public class CraftScreen extends Screen {
     }
 
     private void renderDetail(GuiGraphics g, int mx, int my) {
+        notesMaxScroll = 0;
+        notesTop = Integer.MAX_VALUE;
         int x = detailX + 4;
         int w = detailW - 8;
         int y = detailY + 4;
@@ -357,13 +373,8 @@ public class CraftScreen extends Screen {
         g.drawString(font, font.plainSubstrByWidth(selected.modName, w), x, y, C_GREY, false);
         y += 11;
 
-        // Fiche d'information (objet sans craft)
+        // Fiche d'information (objet sans craft) : objets acceptes, puis texte (defilant)
         if (selected.isInfo()) {
-            for (FormattedCharSequence l : font.split(Component.literal(selected.info == null ? "" : selected.info), w)) {
-                g.drawString(font, l, x, y, C_PARCHMENT, false);
-                y += 10;
-            }
-            y += 4;
             for (int i = 0; i < selected.infoItems.size(); i++) {
                 int sx = x + (i % 6) * SLOT, sy = y + (i / 6) * SLOT;
                 frame(g, sx, sy, SLOT, SLOT, C_SLOT, C_SLOT_BORDER);
@@ -372,17 +383,13 @@ public class CraftScreen extends Screen {
                 RecipeIndex.Entry t = index.byItem.get(st.getItem());
                 hots.add(new Hot(sx + 1, sy + 1, 16, 16, st, t, t == null ? null : () -> select(t, true)));
             }
+            if (!selected.infoItems.isEmpty()) y += ((selected.infoItems.size() + 5) / 6) * SLOT + 4;
+            List<String> notes = new ArrayList<>();
+            if (selected.info != null) notes.add(selected.info);
             if (selected.modId.equals(RecipeIndex.NS_MENUISERIE)) {
-                y += ((selected.infoItems.size() + 5) / 6) * SLOT + 6;
-                List<FormattedCharSequence> lines = font.split(Component.literal("⚒ Réservé au menuisier"), w - 6);
-                int boxH = lines.size() * 10 + 4;
-                if (y + boxH <= detailY + detailH) {
-                    g.fill(x, y, x + w, y + boxH, 0xFF3A1212);
-                    g.fill(x, y, x + 2, y + boxH, C_RED_LIGHT);
-                    for (int i = 0; i < lines.size(); i++) g.drawString(font, lines.get(i), x + 5, y + 3 + i * 10, C_PARCHMENT, false);
-                }
+                notes.add("⚒ Fabrication réservée : " + metiers.name("menuisier"));
             }
-            return;
+            drawNotes(g, notes, x, y, w);
         }
 
         // Navigation entre recettes
@@ -413,11 +420,13 @@ public class CraftScreen extends Screen {
         y = renderRecipe(g, recipe, x, y, w);
         y += 6;
 
-        // Consigne RP
-        boolean fishing = selected.category == CraftCategory.PECHE || isFish(selected);
+        // Consignes : metiers (Citizen Metiers + regles du royaume), stations, aide des mods Citizen
         List<String> heads = new ArrayList<>();
-        if (selected.forgeRequired) heads.add("⚒ À confectionner à la forge (forgeron)");
-        else if (selected.tavernRequired) heads.add("» À préparer à la taverne / au restaurant");
+        if (!selected.reserved.isEmpty()) {
+            heads.add("⚒ Fabrication réservée : " + String.join(", ", selected.reserved));
+        }
+        String station = stationRule(recipe);
+        if (station != null) heads.add("⚒ " + station);
         if (selected.modId.equals(RecipeIndex.NS_AFFICHE)) {
             heads.add("» Recopier : 1 affiche imprimée + 1 colorant noir (ou poche d'encre) + 1 à 7 affiches vierges "
                     + "= autant de copies. L'originale est rendue.");
@@ -451,25 +460,127 @@ public class CraftScreen extends Screen {
         if (selected.modId.equals(RecipeIndex.NS_MENUISERIE)) {
             String p = selected.id.getPath();
             if (p.contains("machine")) heads.add("» Sert à forger les clés vierges et à dupliquer les clés.");
-            else if (p.contains("bench") || p.contains("etabli") || p.contains("table") || p.contains("workshop"))
-                heads.add("» Sert à fabriquer les portes à clé (avec leur clé).");
-            heads.add("⚒ Portes à clé et clés : réservées au menuisier (pas à l'établi classique).");
+            else if (p.contains("table") || p.contains("bench") || p.contains("etabli"))
+                heads.add("» Seul moyen de fabriquer une porte à clé : la porte et sa clé sont toujours données ensemble.");
+            else if (p.contains("arc")) heads.add("» Arc de Citizen Menuiserie.");
         }
+        String extra = modInfo(selected);
+        if (extra != null) heads.add("» " + extra);
         if (RecipeIndex.isFishBait(selected)) {
             heads.add("» La chair putréfiée et l'œil d'araignée servent aussi d'appât.");
         }
-        if (fishing) heads.add("» Pêche réservée aux pêcheurs. Poisson cuisiné uniquement par le pêcheur, la taverne ou le restaurant.");
+        drawNotes(g, heads, x, y, w);
+    }
+
+    /** Encadres de consignes, avec defilement a la molette s'ils depassent du panneau. */
+    private void drawNotes(GuiGraphics g, List<String> heads, int x, int y, int w) {
+        int bottom = detailY + detailH - 2;
+        notesTop = y;
+        int total = 0;
+        List<List<FormattedCharSequence>> boxes = new ArrayList<>();
         for (String head : heads) {
-            List<FormattedCharSequence> lines = font.split(Component.literal(head), w - 6);
+            List<FormattedCharSequence> lines = font.split(Component.literal(head), w - 8);
+            boxes.add(lines);
+            total += lines.size() * 10 + 7;
+        }
+        notesMaxScroll = Math.max(0, total - (bottom - y));
+        noteScroll = Mth.clamp(noteScroll, 0, notesMaxScroll);
+        if (bottom <= y) return;
+        g.enableScissor(x, y, x + w, bottom);
+        int cy = y - noteScroll;
+        for (int b = 0; b < boxes.size(); b++) {
+            List<FormattedCharSequence> lines = boxes.get(b);
             int boxH = lines.size() * 10 + 4;
-            if (y + boxH <= detailY + detailH) {
-                g.fill(x, y, x + w, y + boxH, 0xFF3A1212);
-                g.fill(x, y, x + 2, y + boxH, C_RED_LIGHT);
-                for (int i = 0; i < lines.size(); i++) {
-                    g.drawString(font, lines.get(i), x + 5, y + 3 + i * 10, C_PARCHMENT, false);
-                }
+            boolean rule = heads.get(b).startsWith("⚒");
+            g.fill(x, cy, x + w - (notesMaxScroll > 0 ? 4 : 0), cy + boxH, rule ? 0xFF3A1212 : 0xFF2A2018);
+            g.fill(x, cy, x + 2, cy + boxH, rule ? C_RED_LIGHT : C_GOLD_DARK);
+            for (int i = 0; i < lines.size(); i++) {
+                g.drawString(font, lines.get(i), x + 5, cy + 3 + i * 10, C_PARCHMENT, false);
             }
-            y += boxH + 3;
+            cy += boxH + 3;
+        }
+        g.disableScissor();
+        if (notesMaxScroll > 0) { // petite barre : il y a une suite (molette)
+            int trackH = bottom - y;
+            int thumbH = Math.max(8, trackH * trackH / (trackH + notesMaxScroll));
+            int thumbY = y + (trackH - thumbH) * noteScroll / notesMaxScroll;
+            g.fill(x + w - 3, y, x + w - 1, bottom, 0xFF0E0B09);
+            g.fill(x + w - 3, thumbY, x + w - 1, thumbY + thumbH, C_GOLD_DARK);
+        }
+    }
+
+    private int notesTop = Integer.MAX_VALUE;
+    private int noteScroll;
+    private int notesMaxScroll;
+
+    /** Station reservee (Citizen Metiers, blocs) ou fonte des minerais (Citizen Fonderie). */
+    private String stationRule(Recipe<?> recipe) {
+        RecipeType<?> type = recipe.getType();
+        String block = type == RecipeType.SMOKING ? "minecraft:smoker"
+                : type == RecipeType.CAMPFIRE_COOKING ? "minecraft:campfire" : null;
+        if (block != null) {
+            MetiersRules.BlockRule r = metiers.blockRule(block);
+            if (r != null) {
+                return (type == RecipeType.SMOKING ? "Fumoir" : "Feu de camp") + " réservé : "
+                        + String.join(", ", metiers.names(new java.util.LinkedHashSet<>(r.metiers())))
+                        + ("nourriture_en_main".equals(r.mode()) ? " (pour cuire de la nourriture)" : "");
+            }
+        }
+        if ((type == RecipeType.SMELTING || type == RecipeType.BLASTING) && fonderie && isOre(recipe)) {
+            MetiersRules.BlockRule r = metiers.blockRule("citizenfonderie:four_forgeron_simple");
+            String who = r == null ? "" : " (réservé : " + String.join(", ", metiers.names(new java.util.LinkedHashSet<>(r.metiers()))) + ")";
+            return "Minerai : à fondre dans un four de forgeron" + who + ". Les fours vanilla le refusent.";
+        }
+        return null;
+    }
+
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> T_ORES = itemTag("c:ores");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> T_RAW = itemTag("c:raw_materials");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> T_MINERAIS = itemTag("citizenfonderie:minerais");
+
+    private static net.minecraft.tags.TagKey<net.minecraft.world.item.Item> itemTag(String id) {
+        return net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, ResourceLocation.parse(id));
+    }
+
+    private static boolean isOre(Recipe<?> recipe) {
+        for (Ingredient in : recipe.getIngredients()) {
+            for (ItemStack st : in.getItems()) {
+                if (st.is(T_MINERAIS) || st.is(T_ORES) || st.is(T_RAW)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Aide des autres mods Citizen (medical, fonderie, guildes, metiers, nourriture). */
+    private static String modInfo(RecipeIndex.Entry e) {
+        String p = e.id.getPath();
+        switch (e.modId) {
+            case RecipeIndex.NS_MEDICAL:
+                if (p.contains("bandage")) return "Clic droit pour se bander, ou clic droit sur un joueur pour le bander. "
+                        + "Blessé bandé : -½ ❤ toutes les 10 min au lieu de -1 ❤ toutes les 5 min. Seul un médecin soigne vraiment.";
+                if (p.contains("lit")) return "Lit d'hôpital : on s'y allonge (santé à 100 %). Seuls les médecins le posent. "
+                        + "Pas de point de réapparition ni de sommeil. Les blessés à terre y sont transportés.";
+                return null;
+            case RecipeIndex.NS_FONDERIE:
+            case "citizenforgerons":
+                if (p.contains("four")) return "Four multi-blocs : il se construit tout seul en le posant. Chaque colonne "
+                        + "fond un minerai. Simple : 2 minerais, apprenti : 4, maître : 8. Réservé au personnel de la forge.";
+                if (p.contains("jade")) return "Équipement de samouraï : se forge avec le lingot de jade de Citizen Guilds "
+                        + "(minerai de jade trouvé dans les donjons, fondu au four de forgeron). Résiste au feu et à la lave.";
+                return null;
+            case RecipeIndex.NS_GUILDS:
+                if (p.contains("jade")) return "Jade : le minerai ne se trouve que dans les donjons de guilde. "
+                        + "Il se fond au four de forgeron.";
+                return null;
+            case RecipeIndex.NS_METIERS:
+                return "Parchemin de téléportation : seuls les potionnistes le fabriquent, les autres l'achètent chez eux. "
+                        + "Clic droit : 5 s d'incantation sans bouger, puis téléportation au spawn. 25 utilisations, "
+                        + "30 s entre deux. Ne se répare pas.";
+            case RecipeIndex.NS_NOURRITURE:
+                return "Plat de la taverne : tout le monde peut le manger, seule la taverne le prépare (/nourriture pour "
+                        + "les ingrédients acceptés).";
+            default:
+                return null;
         }
     }
 
@@ -479,7 +590,7 @@ public class CraftScreen extends Screen {
         String p = e.id.getPath();
         if (p.contains("beuglante")) {
             return "Lettre hurlante : volière (/hibou), onglet « ‼ Beuglante », ou /hibou beugler. Cri de 100 caractères "
-                    + "+ voix de 20 s (PC). Éclate sur le destinataire (entendue à 24 blocs), seule après 60 s. "
+                    + "+ voix de 2 min (PC). Éclate sur le destinataire (entendue à 24 blocs), seule après 60 s. "
                     + "Sans beuglante vierge : 1 papier + 1 poudre à canon.";
         }
         if (p.contains("letter")) {
@@ -495,11 +606,6 @@ public class CraftScreen extends Screen {
         return null;
     }
 
-    /** Poissons (crus ou cuits) : vanilla + mots-cles dans l'identifiant. */
-    private static boolean isFish(RecipeIndex.Entry e) {
-        String p = e.id.getPath();
-        return p.contains("cod") || p.contains("salmon") || p.contains("fish") || p.contains("poisson") || p.contains("fillet");
-    }
 
     // ---- Onglet Animaux (citizenchasse) ----
     private int animalListTop() { return gridY + 34; }
@@ -663,6 +769,7 @@ public class CraftScreen extends Screen {
         if (!pushHistory) history.clear();
         selected = e;
         recipeIdx = 0;
+        noteScroll = 0;
     }
 
     private void goBack() {
@@ -719,6 +826,15 @@ public class CraftScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        if (mx >= catX && mx < catX + catW && my >= catY && my < noticeY) {
+            catScroll = Mth.clamp(catScroll - (int) Math.signum(scrollY), 0, maxCatScroll());
+            return true;
+        }
+        if (category != CraftCategory.ANIMAUX && notesMaxScroll > 0 && my >= notesTop
+                && mx >= detailX && mx < detailX + detailW && my < detailY + detailH) {
+            noteScroll = Mth.clamp(noteScroll - (int) Math.signum(scrollY) * 12, 0, notesMaxScroll);
+            return true;
+        }
         if (category == CraftCategory.ANIMAUX) {
             animalScroll = Mth.clamp(animalScroll - (int) Math.signum(scrollY), 0, maxAnimalScroll());
             return true;
