@@ -462,7 +462,10 @@ public class CraftScreen extends Screen {
             if (p.contains("machine")) heads.add("» Sert à forger les clés vierges et à dupliquer les clés.");
             else if (p.contains("table") || p.contains("bench") || p.contains("etabli"))
                 heads.add("» Seul moyen de fabriquer une porte à clé : la porte et sa clé sont toujours données ensemble.");
-            else if (p.contains("arc")) heads.add("» Arc de Citizen Menuiserie.");
+            else {
+                String bow = bowStats(p);
+                if (bow != null) heads.add("» " + bow);
+            }
         }
         String extra = modInfo(selected);
         if (extra != null) heads.add("» " + extra);
@@ -549,6 +552,26 @@ public class CraftScreen extends Screen {
             }
         }
         return false;
+    }
+
+    /** Caracteristiques des arcs de Citizen Menuiserie 1.1.0 (BowType.java). Arc vanilla : bandage 1 s, x1, x1, 384. */
+    private static String bowStats(String path) {
+        Object[][] bows = {
+                {"arc_court", 14, 0.85, 0.95, 1.2, 300},
+                {"arc_long", 28, 1.30, 1.15, 0.8, 450},
+                {"arc_composite", 20, 1.20, 1.05, 0.9, 520},
+                {"arc_sylvestre", 16, 1.05, 1.30, 0.4, 420},
+                {"arc_de_guerre", 26, 1.50, 1.00, 1.0, 780},
+                {"arc_jade", 18, 1.65, 1.25, 0.5, 1200}};
+        for (Object[] b : bows) {
+            if (!path.equals(b[0])) continue;
+            double disp = (double) b[4];
+            String prec = disp < 0.75 ? "très précis" : disp < 1.0 ? "précis" : disp > 1.0 ? "peu précis" : "précision normale";
+            return String.format(java.util.Locale.FRENCH,
+                    "Bandage %.1f s · dégâts ×%.2f · portée ×%.2f · %s · %d utilisations. (Arc vanilla : 1 s, ×1, ×1, 384.)",
+                    (int) b[1] / 20.0, (double) b[2], (double) b[3], prec, (int) b[5]);
+        }
+        return null;
     }
 
     /** Aide des autres mods Citizen (medical, fonderie, guildes, metiers, nourriture). */
