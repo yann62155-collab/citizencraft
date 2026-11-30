@@ -425,8 +425,8 @@ public class CraftScreen extends Screen {
         if (!selected.reserved.isEmpty()) {
             heads.add("⚒ Fabrication réservée : " + String.join(", ", selected.reserved));
         }
-        String station = stationRule(recipe);
-        if (station != null) heads.add("⚒ " + station);
+        String stationNote = stationRule(recipe);
+        if (stationNote != null) heads.add("⚒ " + stationNote);
         if (selected.modId.equals(RecipeIndex.NS_AFFICHE)) {
             heads.add("» Recopier : 1 affiche imprimée + 1 colorant noir (ou poche d'encre) + 1 à 7 affiches vierges "
                     + "= autant de copies. L'originale est rendue.");
