@@ -25,6 +25,11 @@ chaque objet affiche « Fabrication réservée : … » d'après les **vraies r�
 « Règles & Métiers » liste ce que chaque métier est seul à pouvoir faire. Sans fichier, les règles par défaut
 de Citizen Métiers sont utilisées. Les fumoirs, feux de camp et fours de forgeron réservés sont aussi indiqués.
 
+## Citizen Lames
+Si `citizenlames` est installé : la **pierre d'entretien du forgeron** est rangée dans « Forge & Armures » avec le repère
+« à faire à la forge », et deux fiches expliquent l'entretien des lames légendaires (enclume + pierre, 25 % par pierre)
+et les 4 lames sans craft (give par le staff).
+
 ## Citizen Réalisme
 Si `citizenrealisme` est installé, chaque recette de table de craft affiche : craft instantané ou non, outil d'artisan requis
 (marteau, scie, aiguille), taux de réussite et durée. Les outils et sacs ont leur fiche dans l'onglet Artisanat,
