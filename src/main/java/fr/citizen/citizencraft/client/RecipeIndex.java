@@ -50,6 +50,8 @@ public final class RecipeIndex {
     public static final String NS_GUILDS = "citizenguilds";
     public static final String NS_NOURRITURE = "citizennourriture";
     public static final String NS_TAILLEUR = "citizentailleur";
+    /** Citizen Lames : 4 lames legendaires (give uniquement) + pierre d'entretien du forgeron. */
+    public static final String NS_LAMES = "citizenlames";
     /** Contenu des versions recentes de Minecraft : range avec "Minecraft". */
     private static final Set<String> VANILLA_LIKE = Set.of("minecraft", "citizenbackport");
 
@@ -58,7 +60,7 @@ public final class RecipeIndex {
     /** Mods dont tous les objets vont dans "Boucherie". */
     private static final Set<String> BUTCHER_MODS = Set.of(NS_CHASSE, "butchery");
     /** Mods dont tous les objets vont dans "Forge & Armures". */
-    private static final Set<String> FORGE_MODS = Set.of(NS_FONDERIE, "citizenforgerons", NS_GUILDS, "magistuarmory",
+    private static final Set<String> FORGE_MODS = Set.of(NS_FONDERIE, "citizenforgerons", NS_LAMES, NS_GUILDS, "magistuarmory",
             "immersive_armors", "alloy_forgery");
     /** Mods dont tous les objets vont dans "Nourriture & Bière". */
     private static final Set<String> FOOD_MODS = Set.of("drinkbeer");
@@ -179,6 +181,7 @@ public final class RecipeIndex {
                     "minecraft:white_wool", "minecraft:leather", "minecraft:string"));
         }
         if (ModList.get().isLoaded(NS_MENUISERIE)) addMenuiserie(out);
+        if (ModList.get().isLoaded(NS_LAMES)) addLames(out);
         if (RealismeRules.active()) {
             out.add(info("minecraft:enchanting_table", "Rituel d'enchantement", RealismeRules.MOD_ID, CraftCategory.ARTISANAT,
                     "Chaque option a un taux de réussite (+1 % par bibliothèque, 15 max) et demande des catalyseurs en plus "
@@ -253,6 +256,24 @@ public final class RecipeIndex {
                         + "Ni la redstone, ni les villageois, ni les zombies ne peuvent l'ouvrir."));
     }
 
+    /** Citizen Lames : epees legendaires (pas de craft) et leur entretien a l'enclume par le forgeron. */
+    private static void addLames(List<Entry> out) {
+        CraftCategory c = CraftCategory.FORGE;
+        String ns = NS_LAMES;
+        out.add(info("citizenlames:pierre_entretien", "Entretien des lames légendaires", ns, c,
+                "Réservé au forgeron. Enclume : la lame à gauche, une pierre d'entretien du forgeron à droite. "
+                        + "Chaque pierre rend 25 % de la durabilité (4 pierres = lame comme neuve). Les lames ne cassent "
+                        + "jamais : à bout de durabilité elles sont « émoussées » et leur coup spécial est bloqué "
+                        + "jusqu'à l'entretien.",
+                "citizenlames:pierre_entretien", "minecraft:anvil"));
+        out.add(info("citizenlames:epee_citizen", "Lames légendaires (sans craft)", ns, c,
+                "Impossibles à forger : elles ne s'obtiennent que par le staff. Clic droit = coup spécial (15 PV, "
+                        + "ignore l'armure). Hématomancie : lame de sang. Pyromancie : lame de feu. Luminomancie : "
+                        + "rayon de lumière. Citizen : bloc de roche. Entretien uniquement chez le forgeron.",
+                "citizenlames:epee_hematomancie", "citizenlames:epee_pyromancie",
+                "citizenlames:epee_luminomancie", "citizenlames:epee_citizen"));
+    }
+
     /** Onglet "Regles" : une fiche par metier (d'apres Citizen Metiers) + les regles du royaume. */
     private static void addRules(List<Entry> out, MetiersRules metiers) {
         Map<String, String> icons = Map.of(
@@ -268,7 +289,8 @@ public final class RecipeIndex {
             out.add(e);
         }
         out.add(info("minecraft:writable_book", "Règles du royaume", NS_METIERS, CraftCategory.REGLES,
-                "Artefacts, filets de pêche, lettres, boîtes aux lettres et affiches : à confectionner à la forge. "
+                "Artefacts, filets de pêche, lettres, boîtes aux lettres, affiches et pierres d'entretien des lames : "
+                        + "à confectionner à la forge. "
                         + "Tout le monde peut pêcher, chasser et tuer les animaux : ce sont la fabrication et la cuisson "
                         + "qui sont réservées. Banque : aucune restriction."));
         if (ModList.get().isLoaded(NS_FONDERIE) || ModList.get().isLoaded("citizenforgerons")) {
@@ -344,7 +366,9 @@ public final class RecipeIndex {
                 && !path.contains("fillet");
         // Hibou postal : lettres et boite aux lettres (beuglantes et cartons : voir Citizen Metiers)
         boolean hibou = ns.equals(NS_HIBOU) && !path.contains("beuglante") && !path.contains("parcel");
-        e.extraForge = e.category == CraftCategory.ARTEFACTS || e.category == CraftCategory.AFFICHES || fishingNet || hibou;
+        // Citizen Lames : la pierre d'entretien est un outil de forgeron
+        boolean lames = ns.equals(NS_LAMES);
+        e.extraForge = e.category == CraftCategory.ARTEFACTS || e.category == CraftCategory.AFFICHES || fishingNet || hibou || lames;
     }
 
     /** Un mot entier de l'identifiant, ou une expression composee (avec _) contenue dans le chemin. */
