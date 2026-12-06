@@ -390,10 +390,12 @@ public class CraftScreen extends Screen {
                 notes.add("⚒ Fabrication réservée : " + metiers.name("menuisier"));
             }
             drawNotes(g, notes, x, y, w);
+            return; // pas de recette a afficher
         }
 
         // Navigation entre recettes
         List<RecipeHolder<?>> recipes = selected.recipes;
+        if (recipes.isEmpty()) return; // securite : jamais de recipes.get() sur une liste vide
         recipeIdx = Mth.clamp(recipeIdx, 0, recipes.size() - 1);
         RecipeHolder<?> holder = recipes.get(recipeIdx);
         Recipe<?> recipe = holder.value();
