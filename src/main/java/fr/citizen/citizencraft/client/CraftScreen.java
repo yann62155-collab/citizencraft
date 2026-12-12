@@ -576,10 +576,44 @@ public class CraftScreen extends Screen {
         return null;
     }
 
+    /** Runes de Citizen Runes (README) : suffixe de l'objet -> nom, support, effet. "" = Flamme. */
+    private static final String[][] RUNES = {
+            {"", "Flamme", "arme ou armure", "brûle la cible (+1 dégât) ; sur l'armure, brûle l'attaquant"},
+            {"givre", "Givre", "arme ou armure", "ralentit la cible ; sur l'armure, ralentit l'attaquant"},
+            {"foudre", "Foudre", "arme ou armure", "+2 dégâts et révèle la cible ; sur l'armure, révèle l'attaquant"},
+            {"vie", "Vie", "armure", "+2 cœurs de vie maximum par pièce gravée"},
+            {"infernale", "Infernale", "arme", "dégâts ×4"},
+            {"voleur", "Voleur", "outil (pioche, pelle, houe, hache)", "butin ×4 sur les minerais et les cultures"},
+            {"nuit", "Nuit", "arme", "25 % de chance de frappe magique : +2 cœurs de dégâts et aveuglement 2 s"},
+            {"divine", "Divine", "arme", "soigne le porteur de 1 % des PV max de la cible à chaque coup"}};
+
+    private static String runeInfo(String path) {
+        if (path.contains("workbench")) {
+            return "Établi runique : seul un forgeron l'utilise. Placez l'arme, l'armure ou l'outil et un éclat, puis GRAVER. "
+                    + "Il faut connaître la rune (livre). Plusieurs runes différentes peuvent cohabiter sur un objet ; "
+                    + "les objets non utilisés sont rendus à la fermeture.";
+        }
+        boolean book = path.startsWith("rune_book");
+        boolean frag = path.startsWith("rune_fragment");
+        if (!book && !frag) return null;
+        String suffix = path.replaceFirst("^rune_(book|fragment)_?", "");
+        for (String[] r : RUNES) {
+            if (!r[0].equals(suffix)) continue;
+            String effect = "Rune " + r[1] + " (" + r[2] + ") : " + r[3] + ".";
+            return book
+                    ? "Livre consommable : un forgeron l'étudie (clic droit) pour apprendre la rune " + r[1] + ", une fois pour toutes. " + effect
+                    : "Éclat à graver à l'établi runique, par un forgeron qui connaît la rune. Se grave aussi avec l'éclat en main "
+                    + "principale et l'objet en main secondaire. " + effect;
+        }
+        return null;
+    }
+
     /** Aide des autres mods Citizen (medical, fonderie, guildes, metiers, nourriture). */
     private static String modInfo(RecipeIndex.Entry e) {
         String p = e.id.getPath();
         switch (e.modId) {
+            case RecipeIndex.NS_RUNES:
+                return runeInfo(p);
             case RecipeIndex.NS_MEDICAL:
                 if (p.contains("bandage")) return "Clic droit pour se bander, ou clic droit sur un joueur pour le bander. "
                         + "Blessé bandé : -½ ❤ toutes les 10 min au lieu de -1 ❤ toutes les 5 min. Seul un médecin soigne vraiment.";

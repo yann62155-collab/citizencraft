@@ -38,6 +38,9 @@ public final class MetiersRules {
     public record Rule(String nom, List<String> metiers, List<String> categories, List<String> objets,
                        List<String> exceptions, List<String> donnees) {}
 
+    /** Mods entiers reserves a un metier (modsReserves, ex. Create -> concessionnaire). */
+    public record ModRule(String nom, List<String> metiers, List<String> mods) {}
+
     public record BlockRule(String nom, List<String> metiers, List<String> blocs, String mode) {}
 
     private static final Map<String, Pattern> GLOBS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -48,6 +51,7 @@ public final class MetiersRules {
     public final Map<String, String> metierNames = new LinkedHashMap<>();
     public final List<Rule> rules = new ArrayList<>();
     public final List<BlockRule> blocks = new ArrayList<>();
+    public final List<ModRule> modRules = new ArrayList<>();
     /** Metiers autorises pour les plats de Citizen Nourriture (citizennourriture.json > metiersAutorises). */
     public List<String> nourritureMetiers = List.of("taverne");
     /** true si les regles viennent du fichier du serveur (et pas des valeurs par defaut). */
@@ -67,12 +71,13 @@ public final class MetiersRules {
         if (metiersJson != null && !metiersJson.isBlank()) {
             try {
                 r.parse(JsonParser.parseString(metiersJson).getAsJsonObject());
-                ok = !r.rules.isEmpty() || !r.blocks.isEmpty();
+                ok = !r.rules.isEmpty() || !r.blocks.isEmpty() || !r.modRules.isEmpty();
                 r.fromServer = ok;
             } catch (Exception ignored) {
                 r.metierNames.clear();
                 r.rules.clear();
                 r.blocks.clear();
+                r.modRules.clear();
             }
         }
         if (!ok) r.defaults();
@@ -103,6 +108,13 @@ public final class MetiersRules {
                         strings(j.get("objets")), strings(j.get("exceptions")), strings(j.get("donnees"))));
             }
         }
+        if (o.has("modsReserves") && o.get("modsReserves").isJsonArray()) {
+            for (JsonElement el : o.getAsJsonArray("modsReserves")) {
+                if (!el.isJsonObject()) continue;
+                JsonObject j = el.getAsJsonObject();
+                modRules.add(new ModRule(str(j, "nom"), strings(j.get("metiers")), strings(j.get("mods"))));
+            }
+        }
         if (o.has("blocs") && o.get("blocs").isJsonArray()) {
             for (JsonElement el : o.getAsJsonArray("blocs")) {
                 if (!el.isJsonObject()) continue;
@@ -124,7 +136,7 @@ public final class MetiersRules {
         return out;
     }
 
-    /** Copie de MetiersConfig.defaults() (Citizen Metiers, format version 6). */
+    /** Copie de MetiersConfig.defaults() (Citizen Metiers, format version 7 : + concessionnaire). */
     private void defaults() {
         metierNames.put("forgeron", "Forgeron");
         metierNames.put("menuisier", "Menuisier");
@@ -132,6 +144,11 @@ public final class MetiersRules {
         metierNames.put("taverne", "Taverne");
         metierNames.put("potionniste", "Potionniste");
         metierNames.put("poissonnier", "Poissonnier");
+        metierNames.put("concessionnaire", "Concessionnaire");
+        modRules.add(new ModRule("Create et véhicules", List.of("concessionnaire"),
+                List.of("create", "create_new_age", "createaddition", "aeronautics", "simulated", "offroad")));
+        rules.add(new Rule("Fabrication Immersive Aircraft", List.of("concessionnaire"), List.of(),
+                List.of("immersive_aircraft:*"), List.of(), List.of()));
         rules.add(new Rule("Armures", List.of("forgeron"), List.of("armure"), List.of(), List.of(), List.of()));
         rules.add(new Rule("Arcs et flèches", List.of("menuisier"), List.of("arc", "fleche"), List.of(), List.of(), List.of()));
         rules.add(new Rule("Sacs, tonneaux et verres à bière", List.of("menuisier"), List.of(),
@@ -205,6 +222,12 @@ public final class MetiersRules {
             if (marked) return out;
         }
 
+        String ns = id.substring(0, id.indexOf(':'));
+        for (ModRule m : modRules) {
+            if (m.metiers().isEmpty()) continue;
+            for (String mod : m.mods()) if (mod != null && mod.equalsIgnoreCase(ns)) out.addAll(m.metiers());
+        }
+
         Item item = stack.getItem();
         ItemStack def = item.getDefaultInstance();
         for (Rule r : rules) {
@@ -259,6 +282,9 @@ public final class MetiersRules {
         for (BlockRule b : blocks) for (String m : b.metiers()) {
             String suffix = "nourriture_en_main".equals(b.mode()) ? " (avec de la nourriture en main)" : "";
             out.computeIfAbsent(m, k -> new ArrayList<>()).add("Utiliser : " + b.nom() + suffix);
+        }
+        for (ModRule mr : modRules) for (String m : mr.metiers()) {
+            out.computeIfAbsent(m, k -> new ArrayList<>()).add(mr.nom() + " (tous les objets des mods " + String.join(", ", mr.mods()) + ")");
         }
         if (!nourritureMetiers.isEmpty()) {
             for (String m : nourritureMetiers) out.computeIfAbsent(m, k -> new ArrayList<>()).add("Plats de la taverne (Citizen Nourriture)");

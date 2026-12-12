@@ -52,6 +52,7 @@ public final class RecipeIndex {
     public static final String NS_TAILLEUR = "citizentailleur";
     /** Citizen Lames : 4 lames legendaires (give uniquement) + pierre d'entretien du forgeron. */
     public static final String NS_LAMES = "citizenlames";
+    public static final String NS_RUNES = "citizenrunes";
     /** Contenu des versions recentes de Minecraft : range avec "Minecraft". */
     private static final Set<String> VANILLA_LIKE = Set.of("minecraft", "citizenbackport");
 
@@ -278,9 +279,15 @@ public final class RecipeIndex {
     private static void addRules(List<Entry> out, MetiersRules metiers) {
         Map<String, String> icons = Map.of(
                 "forgeron", "minecraft:anvil", "menuisier", "minecraft:crafting_table", "restaurant", "minecraft:bread",
-                "taverne", "minecraft:honey_bottle", "potionniste", "minecraft:brewing_stand", "poissonnier", "minecraft:cod");
+                "taverne", "minecraft:honey_bottle", "potionniste", "minecraft:brewing_stand", "poissonnier", "minecraft:cod",
+                "concessionnaire", "minecraft:minecart");
         String source = metiers.fromServer ? "règles actuelles du serveur" : "règles par défaut de Citizen Métiers";
-        for (Map.Entry<String, List<String>> m : metiers.rulesByMetier().entrySet()) {
+        Map<String, List<String>> byMetier = metiers.rulesByMetier();
+        if (ModList.get().isLoaded(NS_RUNES)) { // Citizen Runes verifie lui-meme le metier Forgeron
+            byMetier.computeIfAbsent("forgeron", k -> new ArrayList<>())
+                    .add("Runes : fabriquer et étudier les livres, fabriquer les éclats, utiliser l'établi runique (Citizen Runes)");
+        }
+        for (Map.Entry<String, List<String>> m : byMetier.entrySet()) {
             if (m.getValue().isEmpty()) continue;
             Entry e = info(icons.getOrDefault(m.getKey(), "minecraft:writable_book"), "Métier : " + metiers.name(m.getKey()),
                     NS_METIERS, CraftCategory.REGLES,
@@ -325,7 +332,9 @@ public final class RecipeIndex {
 
         boolean isArchery = e.item instanceof ProjectileWeaponItem || e.item instanceof ArrowItem; // arcs, arbaletes, fleches
 
-        if (ns.equals(RealismeRules.MOD_ID)) {
+        if (ns.equals(NS_RUNES)) {
+            e.category = CraftCategory.RUNES;
+        } else if (ns.equals(RealismeRules.MOD_ID)) {
             e.category = CraftCategory.ARTISANAT; // outils d'artisan et sacs
         } else if (isArchery) {
             e.category = CraftCategory.ARCS; // vanilla + mods, dont les 6 arcs de Citizen Menuiserie
@@ -368,6 +377,8 @@ public final class RecipeIndex {
         boolean hibou = ns.equals(NS_HIBOU) && !path.contains("beuglante") && !path.contains("parcel");
         // Citizen Lames : la pierre d'entretien est un outil de forgeron
         boolean lames = ns.equals(NS_LAMES);
+        // Citizen Runes : seul un forgeron retire un objet runique de la case resultat
+        lames |= ns.equals(NS_RUNES);
         e.extraForge = e.category == CraftCategory.ARTEFACTS || e.category == CraftCategory.AFFICHES || fishingNet || hibou || lames;
     }
 
