@@ -12,6 +12,7 @@ public enum CraftCategory {
     ANIMAUX("Animaux"),
     FORGE("Forge & Armures"),
     ARCS("Arcs & Flèches"),
+    RUNES("Runes"),
     ARTISANAT("Artisanat"),
     NOURRITURE("Nourriture & Bière"),
     POTIONS("Potions & Magie"),

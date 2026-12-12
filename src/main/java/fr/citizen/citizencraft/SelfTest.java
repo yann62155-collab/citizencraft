@@ -64,6 +64,12 @@ public final class SelfTest {
                     + "\"regles\":[{\"nom\":\"Armures\",\"metiers\":[\"forgeron\"],\"categories\":[\"armure\"]}],\"blocs\":[]}", null);
             ok &= check("lecture citizenmetiers.json", j.fromServer
                     && j.names(j.allowedFor(new ItemStack(Items.IRON_HELMET))).equals(java.util.List.of("Forge")));
+
+            // Mods entiers reserves (modsReserves, ex. Create -> concessionnaire)
+            MetiersRules m = MetiersRules.load("{\"modsReserves\":[{\"nom\":\"Test\",\"metiers\":[\"concessionnaire\"],"
+                    + "\"mods\":[\"minecraft\"]}]}", null);
+            ok &= check("modsReserves (mod entier)", m.allowedFor(new ItemStack(Items.STICK)).contains("concessionnaire"));
+            ok &= check("defauts : concessionnaire connu", r.metierNames.containsKey("concessionnaire"));
         } catch (Throwable t) {
             LOG.error("[test] exception", t);
             ok = false;
